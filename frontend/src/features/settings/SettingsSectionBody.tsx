@@ -34,12 +34,12 @@ export function SettingsSectionBody({ section }: { section: string }) {
     case 'applications':
     case 'detection':
       return <SettingsContent section={section} />;
-    case 'default_departments':
-    case 'capabilities':
     case 'email':
       return <EmailSettings />;
     case 'credits':
       return <CreditsSettings />;
+    case 'default_departments':
+    case 'capabilities':
     case 'calendar':
     case 'audit_all':
       return (
