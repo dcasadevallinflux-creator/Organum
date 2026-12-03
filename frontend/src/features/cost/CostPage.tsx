@@ -1,7 +1,7 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Badge, Banner, Spinner, Text, ViewSwitcher, useToast } from '../../components/ui';
+import { Badge, Banner, SideNav, Spinner, Text, useToast } from '../../components/ui';
 import { errorText, money, v04, type CostScope } from '../../lib/api/v04';
 import { useT } from '../../lib/i18n';
 import { useAuthStore } from '../auth/authStore';
@@ -224,6 +224,13 @@ export function CostContent({ mode = 'project' }: { mode?: 'project' | 'companie
     </section>
   );
   return (
+    <div className="org-sidenav-shell org-cost-shell">
+      <SideNav<string>
+        ariaLabel={t('Cost tab')}
+        activeId={tab}
+        onSelect={(id) => setParams({ tab: id })}
+        groups={[{ title: t('Cost'), items: tabs.map((x) => ({ id: x.id, label: t(x.label) })) }]}
+      />
     <div className="org-xpage" data-ui={several ? 'cost-companies' : 'cost-project'}>
       <div className="org-xpage__bar">
         <MultiSelect
@@ -240,12 +247,6 @@ export function CostContent({ mode = 'project' }: { mode?: 'project' | 'companie
             onChange={setProjects}
           />
         )}
-        <ViewSwitcher
-          ariaLabel="Cost tab"
-          items={tabs.map((x) => ({ ...x, label: t(x.label) }))}
-          activeId={tab}
-          onChange={(id) => setParams({ tab: id })}
-        />
         {several && isSuper && (
           <>
             <span className="org-xpage__grow" />
@@ -281,6 +282,7 @@ export function CostContent({ mode = 'project' }: { mode?: 'project' | 'companie
                 </section>
               ))
           : shown.map(section))}
+    </div>
     </div>
   );
 }

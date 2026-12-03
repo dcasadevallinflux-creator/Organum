@@ -9,6 +9,7 @@ import { GuiSettings } from './GuiSettings';
 import { LanguageSettings } from './LanguageSettings';
 import { EntityTypesSettings, FloorsSettings } from './ProjectRulesSettings';
 import { SettingsContent } from './SettingsDialog';
+import { CreditsSettings } from './CreditsSettings';
 
 /** The body of one settings section (Settings page, and the studio settings of Studios). */
 export function SettingsSectionBody({ section }: { section: string }) {
@@ -37,6 +38,8 @@ export function SettingsSectionBody({ section }: { section: string }) {
     case 'capabilities':
     case 'email':
       return <EmailSettings />;
+    case 'credits':
+      return <CreditsSettings />;
     case 'calendar':
     case 'audit_all':
       return (
