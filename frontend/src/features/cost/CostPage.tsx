@@ -73,7 +73,10 @@ function Overview({ scopes, byCompany }: { scopes: ReadonlyArray<CostScope>; byC
   const paid = costs.reduce((n, i) => n + (i.paid ? cents(i.projected) : 0), 0) / 100;
   const granted = sources.reduce((n, s) => n + cents(s.granted), 0) / 100;
   // One bar per company (or per project inside one company).
-  const groups = new Map<string, { label: string; budget: number; granted: number; projected: number }>();
+  const groups = new Map<
+    string,
+    { label: string; budget: number; granted: number; projected: number }
+  >();
   financed.forEach((s, i) => {
     const key = byCompany ? s.studio_id : s.project_uuid;
     const g = groups.get(key) ?? {
@@ -159,7 +162,11 @@ export function CostContent({ mode = 'project' }: { mode?: 'project' | 'companie
   const isSuper = useAuthStore((s) => s.auth?.is_super ?? false);
   const [params, setParams] = useSearchParams();
   const project = useProjectStore((s) => s.activeProjectUuid);
-  const { data: scopes = [], error, isLoading } = useQuery({
+  const {
+    data: scopes = [],
+    error,
+    isLoading,
+  } = useQuery({
     queryKey: ['cost', 'scopes'],
     queryFn: () => v04.costScopes(),
   });
@@ -176,8 +183,9 @@ export function CostContent({ mode = 'project' }: { mode?: 'project' | 'companie
   const old = params.get('section');
   const tab = params.get('tab') ?? (old && OLD_SECTIONS[old]) ?? 'overview';
   const tabs = [...TABS, ...(several && isSuper ? [{ id: 'totals', label: 'Totals' }] : [])];
-  const unique = <T,>(rows: T[], key: (r: T) => string) =>
-    [...new Map(rows.map((r) => [key(r), r])).values()];
+  const unique = <T,>(rows: T[], key: (r: T) => string) => [
+    ...new Map(rows.map((r) => [key(r), r])).values(),
+  ];
   const companyList = unique(mine, (s) => s.studio_id);
   const projectList = unique(mine, (s) => s.project_uuid);
   const query = [
@@ -231,58 +239,58 @@ export function CostContent({ mode = 'project' }: { mode?: 'project' | 'companie
         onSelect={(id) => setParams({ tab: id })}
         groups={[{ title: t('Cost'), items: tabs.map((x) => ({ id: x.id, label: t(x.label) })) }]}
       />
-    <div className="org-xpage" data-ui={several ? 'cost-companies' : 'cost-project'}>
-      <div className="org-xpage__bar">
-        <MultiSelect
-          label={t('Companies')}
-          options={companyList.map((c) => ({ value: c.studio_id, label: c.studio_name }))}
-          value={companies}
-          onChange={setCompanies}
-        />
-        {several && (
+      <div className="org-xpage" data-ui={several ? 'cost-companies' : 'cost-project'}>
+        <div className="org-xpage__bar">
           <MultiSelect
-            label={t('Projects')}
-            options={projectList.map((c) => ({ value: c.project_uuid, label: c.project_title }))}
-            value={projects}
-            onChange={setProjects}
+            label={t('Companies')}
+            options={companyList.map((c) => ({ value: c.studio_id, label: c.studio_name }))}
+            value={companies}
+            onChange={setCompanies}
           />
-        )}
-        {several && isSuper && (
-          <>
-            <span className="org-xpage__grow" />
-            <ExportLinks
-              label="all projects"
-              url={(f) => v04.superExportUrl(f, query ? `?${query}` : '')}
+          {several && (
+            <MultiSelect
+              label={t('Projects')}
+              options={projectList.map((c) => ({ value: c.project_uuid, label: c.project_title }))}
+              value={projects}
+              onChange={setProjects}
             />
-          </>
+          )}
+          {several && isSuper && (
+            <>
+              <span className="org-xpage__grow" />
+              <ExportLinks
+                label="all projects"
+                url={(f) => v04.superExportUrl(f, query ? `?${query}` : '')}
+              />
+            </>
+          )}
+        </div>
+        {error && <Banner severity="danger">{errorText(error)}</Banner>}
+        {isLoading && <Spinner label="Loading costs" />}
+        {!isLoading && !error && mine.length === 0 && (
+          <Text variant="muted">
+            {several
+              ? 'No company is available to you yet. Admin or Executive Producer assigns production companies to projects.'
+              : 'No production company of this project is available to you. Admin or Executive Producer can add one in Studios, below the selected project.'}
+          </Text>
         )}
+        {tab === 'totals' && several && isSuper && (
+          <ExecutiveTotals query={query ? `?${query}` : ''} />
+        )}
+        {tab === 'overview' && shown.length > 0 && <Overview scopes={shown} byCompany={several} />}
+        {tab !== 'overview' &&
+          tab !== 'totals' &&
+          (several
+            ? companyList
+                .filter((c) => shown.some((s) => s.studio_id === c.studio_id))
+                .map((c) => (
+                  <section key={c.studio_id} className="org-xpage org-cost-company">
+                    <h2 className="org-cost-company__title">{c.studio_name}</h2>
+                    {shown.filter((s) => s.studio_id === c.studio_id).map(section)}
+                  </section>
+                ))
+            : shown.map(section))}
       </div>
-      {error && <Banner severity="danger">{errorText(error)}</Banner>}
-      {isLoading && <Spinner label="Loading costs" />}
-      {!isLoading && !error && mine.length === 0 && (
-        <Text variant="muted">
-          {several
-            ? 'No company is available to you yet. Admin or Executive Producer assigns production companies to projects.'
-            : 'No production company of this project is available to you. Admin or Executive Producer can add one in Studios, below the selected project.'}
-        </Text>
-      )}
-      {tab === 'totals' && several && isSuper && (
-        <ExecutiveTotals query={query ? `?${query}` : ''} />
-      )}
-      {tab === 'overview' && shown.length > 0 && <Overview scopes={shown} byCompany={several} />}
-      {tab !== 'overview' &&
-        tab !== 'totals' &&
-        (several
-          ? companyList
-              .filter((c) => shown.some((s) => s.studio_id === c.studio_id))
-              .map((c) => (
-                <section key={c.studio_id} className="org-xpage org-cost-company">
-                  <h2 className="org-cost-company__title">{c.studio_name}</h2>
-                  {shown.filter((s) => s.studio_id === c.studio_id).map(section)}
-                </section>
-              ))
-          : shown.map(section))}
-    </div>
     </div>
   );
 }

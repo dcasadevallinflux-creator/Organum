@@ -46,7 +46,15 @@ export interface AppShellProps {
   children: ReactNode;
 }
 
-const MANAGEMENT_PANELS = new Set(['users', 'admin', 'people', 'schedule', 'project', 'cost', 'super']);
+const MANAGEMENT_PANELS = new Set([
+  'users',
+  'admin',
+  'people',
+  'schedule',
+  'project',
+  'cost',
+  'super',
+]);
 
 function deriveZone(activePanelId: string | undefined): 'production' | 'management' | 'settings' {
   if (typeof window !== 'undefined' && window.location.pathname.startsWith('/settings')) {
