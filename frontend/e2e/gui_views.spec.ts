@@ -94,7 +94,7 @@ test('combined settings: every section opens', async ({ page }) => {
   }
   await expect(nav.locator('.org-sidenav button')).toHaveText([
     'Users & permissions',
-    'Companies & studios',
+    'Studios',
     'Departments & tasks',
     'General',
     'Audit & database',
@@ -140,7 +140,7 @@ test('producer settings hide what the role cannot use', async ({ page }) => {
     tabs.push(...(await page.locator('.org-setpanel__tab').allInnerTexts()));
   }
   expect(tabs).toContain('Members & permissions');
-  for (const gone of ['Email (SMTP)', 'Role limits', 'Database', 'Studios']) expect(tabs).not.toContain(gone);
+  for (const gone of ['Email (SMTP)', 'Roles', 'Database', 'All studios']) expect(tabs).not.toContain(gone);
 });
 
 test('cost of the selected project shows graphs', async ({ page }) => {
@@ -465,15 +465,16 @@ test('users panel: account, permissions, departments and time of one person', as
   await page.goto('/users');
   await page.getByRole('button', { name: /Sam Rivera/ }).click();
   const person = page.getByRole('complementary', { name: 'User Sam Rivera' });
-  for (const title of ['Account', 'Permissions in ORGANUM Demo', 'Departments and company', 'Time and capacity']) {
+  for (const title of ['Account', 'Permissions in ORGANUM Demo', 'Departments and studio', 'Time and capacity']) {
     await expect(person.getByRole('button', { name: title })).toBeVisible();
   }
-  const edit = person.getByRole('checkbox', { name: 'cost.view' });
-  const toggle = () => person.getByText('cost.view', { exact: true }).click();
-  await toggle();
-  await expect(edit).toHaveAttribute('aria-checked', 'false');
-  await toggle();
-  await expect(edit).toHaveAttribute('aria-checked', 'true');
+  // Per permission: Default (follow the role), Allow or Deny; an override always wins.
+  const rule = person.getByRole('radiogroup', { name: 'cost.view', exact: true });
+  const pick = (name: string) => rule.getByRole('radio', { name }).click();
+  await pick('Deny');
+  await expect(rule.getByRole('radio', { name: 'Deny' })).toHaveAttribute('aria-checked', 'true');
+  await pick('Default');
+  await expect(rule.getByRole('radio', { name: 'Default' })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('sign in: says which field is wrong, and shows the password on demand', async ({ page }) => {
@@ -504,4 +505,17 @@ test('sign in: says which field is wrong, and shows the password on demand', asy
   await expect(pass).toHaveAttribute('type', 'password');
   await page.getByRole('button', { name: 'Sign In' }).click();
   await expect(page).toHaveURL(/\/projects/);
+});
+
+test('status badge: click it to change the status, only with the moves you may make', async ({ page }) => {
+  await login(page, 'qa_admin');
+  await page.goto('/tasks');
+  const grid = page.getByRole('table', { name: 'Tasks table' });
+  const badge = grid.getByRole('button', { name: /change status$/ }).first();
+  await badge.click();
+  const menu = page.getByRole('menu', { name: /^Change status of/ });
+  await expect(menu.getByRole('menuitem').first()).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /Put on hold|Resume/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
 });

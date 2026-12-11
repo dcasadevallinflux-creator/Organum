@@ -1,4 +1,4 @@
-"""Company logo/avatar upload, fetch and removal."""
+"""Studios are global: created only in the Studios menu, linked to projects from inside them."""
 
 from __future__ import annotations
 
@@ -17,39 +17,68 @@ def _png(color: tuple[int, int, int] = (200, 40, 40), size: int = 600) -> bytes:
 
 
 @pytest.mark.asyncio
-async def test_company_logo_roundtrip(test_app: tuple[object, AsyncClient, str, Path]) -> None:
+async def test_studios_are_global_and_linked_per_project(
+    test_app: tuple[object, AsyncClient, str, Path],
+) -> None:
     _, admin, proj, _ = test_app
     base = f"/api/v1/projects/{proj}"
-    co = await admin.post(
-        f"{base}/companies", json={"name": "Logo Studio", "short_code": "LGO", "kind": "external"}
-    )
-    assert co.status_code == 201, co.text
-    cid = co.json()["id"]
-    assert co.json()["logo_file"] is None
-
-    missing = await admin.get(f"{base}/companies/{cid}/logo")
+    # A project cannot create a studio; only link an existing one.
+    made_here = await admin.post(f"{base}/studios", json={"name": "Nope"})
+    assert made_here.status_code == 405
+    missing = await admin.put(f"{base}/studios/00000000-0000-0000-0000-000000000001")
     assert missing.status_code == 404
+    assert "Studios menu" in missing.json()["error"]["message"]
 
+    made = await admin.post(
+        "/api/v1/directory/studios", json={"name": "Logo Studio", "kind": "external"}
+    )
+    assert made.status_code == 201, made.text
+    sid = made.json()["id"]
+    assert (await admin.get(f"{base}/studios")).json() == []
+
+    linked = await admin.put(f"{base}/studios/{sid}")
+    assert linked.status_code == 200, linked.text
+    row = linked.json()[0]
+    assert (row["id"], row["name"], row["kind"], row["has_logo"]) == (
+        sid,
+        "Logo Studio",
+        "external",
+        False,
+    )
+
+    # The logo, name and kind are the global studio's.
     up = await admin.post(
-        f"{base}/companies/{cid}/logo", files={"file": ("logo.png", _png(), "image/png")}
+        f"/api/v1/directory/studios/{sid}/logo",
+        files={"file": ("logo.png", _png(), "image/png")},
     )
-    assert up.status_code == 200, up.text
-    assert up.json()["logo_file"] == f"{cid}.png"
-
-    got = await admin.get(f"{base}/companies/{cid}/logo")
-    assert got.status_code == 200
-    assert got.headers["content-type"] == "image/png"
-    with Image.open(io.BytesIO(got.content)) as im:
-        assert max(im.size) <= 256  # thumbnailed
-
-    listed = {c["id"]: c for c in (await admin.get(f"{base}/companies")).json()}
-    assert listed[cid]["logo_file"] == f"{cid}.png"
-
-    bad = await admin.post(
-        f"{base}/companies/{cid}/logo", files={"file": ("x.png", b"not an image", "image/png")}
+    assert up.status_code == 204, up.text
+    r = await admin.patch(
+        f"/api/v1/directory/studios/{sid}",
+        json={"name": "Renamed Studio", "kind": "client", "color": "--series-3"},
     )
-    assert bad.status_code == 400
+    assert r.status_code == 200, r.text
+    row = (await admin.get(f"{base}/studios")).json()[0]
+    assert (row["name"], row["kind"], row["color"], row["has_logo"]) == (
+        "Renamed Studio",
+        "client",
+        "--series-3",
+        True,
+    )
+    got = await admin.get(f"/api/v1/directory/studios/{sid}/logo")
+    assert got.status_code == 200 and got.headers["content-type"] == "image/png"
 
-    rm = await admin.delete(f"{base}/companies/{cid}/logo")
-    assert rm.status_code == 200 and rm.json()["logo_file"] is None
-    assert (await admin.get(f"{base}/companies/{cid}/logo")).status_code == 404
+    # Saving cost shares that leave the studio out keeps it linked, at 0%.
+    other = (await admin.post("/api/v1/directory/studios", json={"name": "Other"})).json()["id"]
+    shares = f"/api/v1/directory/projects/{proj}/studios"
+    r = await admin.put(shares, json=[{"studio_id": other, "share_pct": 40}])
+    assert r.status_code == 200, r.text
+    got_shares = {x["studio_id"]: x["share_pct"] for x in r.json()}
+    assert got_shares == {sid: 0.0, other: 40.0}
+    assert {x["id"] for x in (await admin.get(f"{base}/studios")).json()} == {sid, other}
+    assert (await admin.delete(f"{base}/studios/{other}")).status_code == 204
+
+    # A linked studio cannot be deleted globally; unlinking first lets it go.
+    assert (await admin.delete(f"/api/v1/directory/studios/{sid}")).status_code == 409
+    assert (await admin.delete(f"{base}/studios/{sid}")).status_code == 204
+    assert (await admin.get(f"{base}/studios")).json() == []
+    assert (await admin.delete(f"/api/v1/directory/studios/{sid}")).status_code == 204

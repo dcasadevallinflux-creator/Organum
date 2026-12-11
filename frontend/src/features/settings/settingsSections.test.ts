@@ -58,7 +58,7 @@ describe('combined settings', () => {
     const panelOf = (id: string) =>
       SETTINGS_PANELS.find((p) => p.sections.some((s) => s.id === id))?.id;
     for (const id of ['members', 'roles', 'capabilities', 'time']) expect(panelOf(id)).toBe('users');
-    for (const id of ['studios', 'project_studios']) expect(panelOf(id)).toBe(panelOf('companies'));
+    for (const id of ['studios', 'project_studios']) expect(panelOf(id)).toBe(panelOf('linked_studios'));
     const all = SETTINGS_PANELS.flatMap((p) => p.sections.map((s) => s.id));
     expect(new Set(all).size).toBe(all.length);
     expect(visiblePanels(artist).every((p) => p.sections.length > 0)).toBe(true);

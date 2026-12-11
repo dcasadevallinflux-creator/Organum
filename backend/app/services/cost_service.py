@@ -61,14 +61,13 @@ class CostAccess:
 
 
 async def list_access(db: AsyncSession, auth: AccountAuth) -> list[CostAccess]:
-    """Every (project, company) the caller may see; 403 for people without Cost Control.
+    """Every (project, studio) the caller may see; 403 for people without Cost Control.
 
-    Producers: their member projects, limited to their home studio plus any company granted
-    explicitly (`cost_company`) on that project.
+    Producers: their member projects, limited to their home studio plus any studio granted
+    explicitly (`cost_studio`) on that project.
     """
     if not auth.is_super and "cost.view" not in auth.capabilities:
         raise AppError("forbidden", "You do not have access to Cost Control", status_code=403)
-    threshold = int(await ids.get_setting(db, "power.drag_dates") or 0)
     out: list[CostAccess] = []
     for p in await ids.accessible_projects(db, auth.account):
         studios = (
@@ -95,7 +94,7 @@ async def list_access(db: AsyncSession, auth: AccountAuth) -> list[CostAccess]:
         )
         for sid in studios:
             mine = [
-                g for g in grants if g.resource_type == "cost_company" and g.resource_id == str(sid)
+                g for g in grants if g.resource_type == "cost_studio" and g.resource_id == str(sid)
             ]
             if not auth.is_super and (
                 any(g.effect == "deny" for g in mine) or not (mine or sid == auth.account.studio_id)
@@ -109,7 +108,7 @@ async def list_access(db: AsyncSession, auth: AccountAuth) -> list[CostAccess]:
                     p.uuid,
                     sid,
                     write,
-                    write and auth.account.power >= threshold and "schedule.drag" in caps,
+                    write and "schedule.drag" in caps,
                     frozenset() if auth.is_super else denied_tabs,
                 )
             )

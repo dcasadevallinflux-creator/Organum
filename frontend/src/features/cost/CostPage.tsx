@@ -27,7 +27,7 @@ const TABS = [
 const OLD_SECTIONS: Record<string, string> = {
   graphs: 'overview',
   projects: 'totals',
-  companies: 'totals',
+  studios: 'totals',
   share: 'totals',
   plan: 'financing',
   sources: 'financing',
@@ -50,7 +50,7 @@ function ScopeView({ scope, tab, run }: { scope: CostScope; tab: string; run: Ru
   }
 }
 
-function Overview({ scopes, byCompany }: { scopes: ReadonlyArray<CostScope>; byCompany: boolean }) {
+function Overview({ scopes, byStudio }: { scopes: ReadonlyArray<CostScope>; byStudio: boolean }) {
   const shown = scopes.filter((s) => !s.denied_tabs.includes('spending'));
   const items = useQueries({
     queries: shown.map((s) => ({
@@ -72,12 +72,12 @@ function Overview({ scopes, byCompany }: { scopes: ReadonlyArray<CostScope>; byC
   const projected = costs.reduce((n, i) => n + cents(i.projected), 0) / 100;
   const paid = costs.reduce((n, i) => n + (i.paid ? cents(i.projected) : 0), 0) / 100;
   const granted = sources.reduce((n, s) => n + cents(s.granted), 0) / 100;
-  // One bar per company (or per project inside one company).
+  // One bar per studio (or per project inside one studio).
   const groups = new Map<string, { label: string; budget: number; granted: number; projected: number }>();
   financed.forEach((s, i) => {
-    const key = byCompany ? s.studio_id : s.project_uuid;
+    const key = byStudio ? s.studio_id : s.project_uuid;
     const g = groups.get(key) ?? {
-      label: byCompany ? s.studio_name : s.project_title,
+      label: byStudio ? s.studio_name : s.project_title,
       budget: 0,
       granted: 0,
       projected: 0,
@@ -88,7 +88,7 @@ function Overview({ scopes, byCompany }: { scopes: ReadonlyArray<CostScope>; byC
     groups.set(key, g);
   });
   shown.forEach((s, i) => {
-    const key = byCompany ? s.studio_id : s.project_uuid;
+    const key = byStudio ? s.studio_id : s.project_uuid;
     const g = groups.get(key);
     if (g) g.projected += (items[i]?.data ?? []).reduce((n, x) => n + x.projected, 0);
   });
@@ -106,7 +106,7 @@ function Overview({ scopes, byCompany }: { scopes: ReadonlyArray<CostScope>; byC
       </div>
       {groups.size > 1 && (
         <GroupedBars
-          title={byCompany ? 'By production company' : 'By project'}
+          title={byStudio ? 'By production studio' : 'By project'}
           series={['Budget', 'Granted', 'Projected']}
           rows={[...groups.values()].map((g) => ({
             label: g.label,
@@ -119,7 +119,7 @@ function Overview({ scopes, byCompany }: { scopes: ReadonlyArray<CostScope>; byC
   );
 }
 
-/** Totals by project and company, and the share of each company (Admin and Executive Producer). */
+/** Totals by project and studio, and the share of each studio (Admin and Executive Producer). */
 function ExecutiveTotals({ query }: { query: string }) {
   const { data, error, isLoading } = useQuery({
     queryKey: ['cost', 'super', query],
@@ -129,7 +129,7 @@ function ExecutiveTotals({ query }: { query: string }) {
   if (isLoading || !data) return <Spinner label="Loading costs" />;
   return (
     <>
-      <Totals title="By production company" rows={data.studios} />
+      <Totals title="By production studio" rows={data.studios} />
       <Totals title="By project" rows={data.projects} />
       <Text variant="accent">Share of production</Text>
       {data.projects.map((p) => (
@@ -149,10 +149,10 @@ function ExecutiveTotals({ query }: { query: string }) {
 }
 
 /**
- * Cost Control. `project`: the selected project (topbar COST). `companies`: every project of the
- * companies the person can see (main panel, /costs), grouped by company.
+ * Cost Control. `project`: the selected project (topbar COST). `studios`: every project of the
+ * studios the person can see (main panel, /costs), grouped by studio.
  */
-export function CostContent({ mode = 'project' }: { mode?: 'project' | 'companies' }) {
+export function CostContent({ mode = 'project' }: { mode?: 'project' | 'studios' }) {
   const t = useT();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -163,14 +163,14 @@ export function CostContent({ mode = 'project' }: { mode?: 'project' | 'companie
     queryKey: ['cost', 'scopes'],
     queryFn: () => v04.costScopes(),
   });
-  const several = mode === 'companies';
+  const several = mode === 'studios';
   const mine = several ? scopes : scopes.filter((s) => s.project_uuid === project);
-  // Default: every company (and project) this person can see.
-  const [companies, setCompanies] = useState<string[]>([]);
+  // Default: every studio (and project) this person can see.
+  const [studios, setStudios] = useState<string[]>([]);
   const [projects, setProjects] = useState<string[]>([]);
   const shown = mine.filter(
     (c) =>
-      (companies.length === 0 || companies.includes(c.studio_id)) &&
+      (studios.length === 0 || studios.includes(c.studio_id)) &&
       (projects.length === 0 || projects.includes(c.project_uuid)),
   );
   const old = params.get('section');
@@ -178,11 +178,11 @@ export function CostContent({ mode = 'project' }: { mode?: 'project' | 'companie
   const tabs = [...TABS, ...(several && isSuper ? [{ id: 'totals', label: 'Totals' }] : [])];
   const unique = <T,>(rows: T[], key: (r: T) => string) =>
     [...new Map(rows.map((r) => [key(r), r])).values()];
-  const companyList = unique(mine, (s) => s.studio_id);
+  const studioList = unique(mine, (s) => s.studio_id);
   const projectList = unique(mine, (s) => s.project_uuid);
   const query = [
     ...projects.map((p) => `project=${encodeURIComponent(p)}`),
-    ...companies.map((s) => `studio=${encodeURIComponent(s)}`),
+    ...studios.map((s) => `studio=${encodeURIComponent(s)}`),
   ].join('&');
 
   const run: Run = async (job) => {
@@ -224,13 +224,13 @@ export function CostContent({ mode = 'project' }: { mode?: 'project' | 'companie
     </section>
   );
   return (
-    <div className="org-xpage" data-ui={several ? 'cost-companies' : 'cost-project'}>
+    <div className="org-xpage" data-ui={several ? 'cost-studios' : 'cost-project'}>
       <div className="org-xpage__bar">
         <MultiSelect
-          label={t('Companies')}
-          options={companyList.map((c) => ({ value: c.studio_id, label: c.studio_name }))}
-          value={companies}
-          onChange={setCompanies}
+          label={t('Studios')}
+          options={studioList.map((c) => ({ value: c.studio_id, label: c.studio_name }))}
+          value={studios}
+          onChange={setStudios}
         />
         {several && (
           <MultiSelect
@@ -261,22 +261,22 @@ export function CostContent({ mode = 'project' }: { mode?: 'project' | 'companie
       {!isLoading && !error && mine.length === 0 && (
         <Text variant="muted">
           {several
-            ? 'No company is available to you yet. Admin or Executive Producer assigns production companies to projects.'
-            : 'No production company of this project is available to you. Admin or Executive Producer can add one in Studios, below the selected project.'}
+            ? 'No studio is available to you yet. Admin or Executive Producer assigns production studios to projects.'
+            : 'No production studio of this project is available to you. Admin or Executive Producer can add one in Studios, below the selected project.'}
         </Text>
       )}
       {tab === 'totals' && several && isSuper && (
         <ExecutiveTotals query={query ? `?${query}` : ''} />
       )}
-      {tab === 'overview' && shown.length > 0 && <Overview scopes={shown} byCompany={several} />}
+      {tab === 'overview' && shown.length > 0 && <Overview scopes={shown} byStudio={several} />}
       {tab !== 'overview' &&
         tab !== 'totals' &&
         (several
-          ? companyList
+          ? studioList
               .filter((c) => shown.some((s) => s.studio_id === c.studio_id))
               .map((c) => (
-                <section key={c.studio_id} className="org-xpage org-cost-company">
-                  <h2 className="org-cost-company__title">{c.studio_name}</h2>
+                <section key={c.studio_id} className="org-xpage org-cost-studio">
+                  <h2 className="org-cost-studio__title">{c.studio_name}</h2>
                   {shown.filter((s) => s.studio_id === c.studio_id).map(section)}
                 </section>
               ))

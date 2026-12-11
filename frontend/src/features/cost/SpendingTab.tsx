@@ -537,7 +537,7 @@ export function SpendingTab({ scope, run }: { scope: CostScope; run: Run }) {
         <DatePicker ariaLabel="From" value={from} onChange={setFrom} />
         <Text>To</Text>
         <DatePicker ariaLabel="To" value={to} onChange={setTo} />
-        <Checkbox label="All my companies" checked={all} onChange={setAll} />
+        <Checkbox label="All my studios" checked={all} onChange={setAll} />
         <span className="org-xpage__grow" />
         <Button disabled={!scope.can_write} onClick={() => setImporting(true)}>
           Import…
@@ -575,7 +575,7 @@ export function SpendingTab({ scope, run }: { scope: CostScope; run: Run }) {
         <span>{shown.length} costs</span>
         <span>Paid {money(paid)}</span>
         <strong>Projected total {money(total)}</strong>
-        {all && <Badge tone="neutral">All my companies</Badge>}
+        {all && <Badge tone="neutral">All my studios</Badge>}
       </div>
       {openId && (openId === 'new' || opened) && (
         <CostDrawer

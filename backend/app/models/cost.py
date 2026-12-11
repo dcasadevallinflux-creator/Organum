@@ -36,7 +36,7 @@ def _fk(target: str) -> Mapped[uuid.UUID]:
 
 
 class CostScope(TimestampMixin, AppBase):
-    """Cost data of one project and one production company (studio)."""
+    """Cost data of one project and one production studio (studio)."""
 
     __tablename__ = "cost_scopes"
     __table_args__ = (UniqueConstraint("project_uuid", "studio_id", name="uq_cost_scope"),)

@@ -201,10 +201,8 @@ test('topbar of a project: symbol only, project name on the left', async ({ page
   expect(link.x).toBeLessThan(60);
 });
 
-test('settings: minimum levels and entity types', async ({ page }) => {
+test('settings: entity types, and per-person overrides instead of levels', async ({ page }) => {
   await login(page, 'qa_admin');
-  await page.goto('/settings?section=floors');
-  await expect(page.getByRole('combobox', { name: 'Minimum level to create entities' })).toBeVisible();
   await page.goto('/settings?section=entity_types');
   await page.getByLabel('New entity type').fill('E2E Vehicle');
   await page.getByRole('button', { name: 'Add type' }).click();
@@ -214,5 +212,8 @@ test('settings: minimum levels and entity types', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click();
   await page.goto('/settings?section=accounts');
   await page.getByRole('button', { name: /Sam Rivera/ }).click();
-  await expect(page.getByRole('radiogroup', { name: 'Create entities' })).toBeVisible();
+  // Each permission of the person: Default (follow the role) / Allow / Deny.
+  const create = page.getByRole('radiogroup', { name: 'entity.create', exact: true });
+  await expect(create).toBeVisible();
+  await expect(create.getByRole('radio', { name: 'Default' })).toHaveAttribute('aria-checked', 'true');
 });

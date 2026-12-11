@@ -373,7 +373,9 @@ async def _source(db: AsyncSession, scope: CostScope, sid: UUID) -> CostSource:
 
 async def _drag_check(access: cs.CostAccess, changed: bool) -> None:
     if changed and not access.can_drag:
-        raise AppError("forbidden", "You do not have enough power to move dates", status_code=403)
+        raise AppError(
+            "forbidden", "You are not allowed to move dates (schedule.drag)", status_code=403
+        )
 
 
 @router.put("/{project_uuid}/{studio_id}/sources/{source_id}", status_code=204)
@@ -411,7 +413,7 @@ async def move_source_date(
     auth: Auth,
     db: Db,
 ) -> Response:
-    """Financing Gantt: only dates change, and only with enough power."""
+    """Financing Gantt: only dates change, and only with schedule.drag."""
     scope, access = await cs.require_scope(
         db, auth, project_uuid, studio_id, write=True, tab="financing"
     )
@@ -451,11 +453,11 @@ async def delete_source(
 
 @router.get("/{project_uuid}/{studio_id}/items")
 async def list_items(
-    project_uuid: str, studio_id: UUID, auth: Auth, db: Db, all_companies: bool = False
+    project_uuid: str, studio_id: UUID, auth: Auth, db: Db, all_studios: bool = False
 ) -> list[Any]:
     scope, _ = await cs.require_scope(db, auth, project_uuid, studio_id, tab="spending")
     out = await cs.items_out(db, scope)
-    if all_companies:
+    if all_studios:
         for a in await cs.list_access(db, auth):
             same = a.project_uuid == project_uuid and a.studio_id != studio_id
             if same and "spending" not in a.denied_tabs:
@@ -1170,7 +1172,7 @@ async def export_tab(
 async def _super_scopes(
     db: AsyncSession, projects: list[str] | None, studios: list[UUID] | None
 ) -> list[CostScope]:
-    """Every project/company pair, plus old scopes whose studio was unassigned later."""
+    """Every project/studio pair, plus old scopes whose studio was unassigned later."""
     pairs = {
         (p, s)
         for p, s in (
@@ -1289,15 +1291,15 @@ async def super_export(
             "rows": _group(rows, "project_uuid", "project_title"),
         },
         {
-            "name": "By company",
-            "columns": [_col("name", "Company"), *money],
+            "name": "By studio",
+            "columns": [_col("name", "LinkedStudio"), *money],
             "rows": _group(rows, "studio_id", "studio_name"),
         },
         {
             "name": "Share of production",
             "columns": [
                 _col("project_title", "Project"),
-                _col("studio_name", "Company"),
+                _col("studio_name", "LinkedStudio"),
                 _col("share_pct", "Share %", "number"),
             ],
             "rows": rows,

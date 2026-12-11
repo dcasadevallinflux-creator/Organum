@@ -37,19 +37,18 @@ export const SETTINGS_PANELS: ReadonlyArray<SettingsPanel> = [
     sections: [
       { id: 'accounts', label: 'Users', project: true, visible: perm('user.view') },
       { id: 'members', label: 'Members & permissions', project: true, visible: cap('user.manage') },
-      { id: 'roles', label: 'Roles', project: true, visible: perm('role.manage') },
-      { id: 'capabilities', label: 'Role limits', visible: boss },
-      { id: 'floors', label: 'Minimum levels', project: true, visible: perm('role.manage') },
+      { id: 'roles', label: 'Role permissions', project: true, visible: perm('role.manage') },
+      { id: 'capabilities', label: 'Roles', visible: boss },
       { id: 'time', label: 'Team time', project: true, visible: perm('user.view') },
     ],
   },
   {
-    id: 'companies_studios',
-    label: 'Companies & studios',
+    id: 'studios_group',
+    label: 'Studios',
     group: 'Organization',
     sections: [
-      { id: 'companies', label: 'Companies', project: true, visible: perm('user.view') },
-      { id: 'studios', label: 'Studios', visible: boss },
+      { id: 'linked_studios', label: 'Studios in this project', project: true, visible: perm('user.view') },
+      { id: 'studios', label: 'All studios', visible: boss },
       { id: 'project_studios', label: 'Shares of the project', project: true, visible: boss },
     ],
   },
@@ -67,7 +66,6 @@ export const SETTINGS_PANELS: ReadonlyArray<SettingsPanel> = [
       { id: 'entity_types', label: 'Entity types', project: true, visible: perm('entity.manage') },
       { id: 'default_tasks', label: 'Default tasks', project: true, visible: perm('entity.manage') },
       { id: 'dep_templates', label: 'Dependencies', project: true, visible: perm('entity.manage') },
-      { id: 'default_departments', label: 'New projects', visible: boss },
     ],
   },
   {
@@ -115,7 +113,6 @@ export const SETTINGS_PANELS: ReadonlyArray<SettingsPanel> = [
     sections: [
       { id: 'applications', label: 'Applications', visible: boss },
       { id: 'detection', label: 'Detection', visible: boss },
-      { id: 'calendar', label: 'Calendars & Gantts', visible: boss },
       { id: 'email', label: 'Email', visible: boss },
     ],
   },

@@ -37,7 +37,7 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
-/** One production company on the demo project, with nothing left over from earlier runs. */
+/** One production studio on the demo project, with nothing left over from earlier runs. */
 async function setup(page: Page) {
   await login(page, 'qa_admin');
   const projects = (await api(page, 'GET', '/api/v1/directory/projects')).body;
@@ -81,7 +81,9 @@ test('an artist sees only their own things', async ({ page }) => {
 test('cost control: source, cost, cashflow drag, version, super admin', async ({ page }) => {
   const { base } = await setup(page);
   await page.goto('/cost?tab=financing');
-  await page.getByRole('button', { name: 'Add source' }).click();
+  // Every studio linked to the project has its own block; work in the test's own studio.
+  const mine = page.getByRole('region', { name: 'E2E Studio' });
+  await mine.getByRole('button', { name: 'Add source' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name', { exact: true }).fill('ICEC grant');
   await dialog.getByRole('button', { name: 'Add date' }).click();
@@ -92,10 +94,10 @@ test('cost control: source, cost, cashflow drag, version, super admin', async ({
   await page.screenshot({ path: '../docs/screenshots/v04-cost-financing-dark.png' });
 
   await page.goto('/cost?tab=spending');
-  await page.getByRole('button', { name: 'Add cost' }).click();
+  await mine.getByRole('button', { name: 'Add cost' }).click();
   await dialog.getByLabel('Name', { exact: true }).fill('Licences');
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('1 costs')).toBeVisible();
+  await expect(mine.getByText('1 costs')).toBeVisible();
   const item = (await api(page, 'GET', `${base}/items`)).body[0];
   await api(page, 'PUT', `${base}/items/${item.id}`, {
     rev: item.rev,
@@ -107,20 +109,20 @@ test('cost control: source, cost, cashflow drag, version, super admin', async ({
     tags: ['bills'],
   });
   await page.reload();
-  await expect(page.getByText('Projected total 90.00')).toBeVisible();
+  await expect(mine.getByText('Projected total 90.00')).toBeVisible();
   await page.screenshot({ path: '../docs/screenshots/v04-cost-spending-dark.png' });
 
   await page.goto('/cost?tab=cashflow');
-  const bar = page.getByRole('button', { name: /^Licences/ });
+  const bar = mine.getByRole('button', { name: /^Licences/ });
   await bar.focus();
   await page.keyboard.press('Shift+ArrowRight');
   await expect
     .poll(async () => (await api(page, 'GET', `${base}/items`)).body[0].months)
     .toEqual({ '2026-01': 30, '2026-02': 30, '2026-03': 30 });
   // Drag the right edge one month further with the mouse.
-  const grip = page.locator('.org-mgantt__grip[data-side="end"]').first();
+  const grip = mine.locator('.org-mgantt__grip[data-side="end"]').first();
   const box = (await grip.boundingBox())!;
-  const cell = (await page.locator('.org-mgantt__head .org-mgantt__cells > span').first().boundingBox())!;
+  const cell = (await mine.locator('.org-mgantt__head .org-mgantt__cells > span').first().boundingBox())!;
   await page.mouse.move(box.x + 2, box.y + 5);
   await page.mouse.down();
   await page.mouse.move(box.x + 2 + cell.width, box.y + 5, { steps: 6 });
@@ -131,9 +133,9 @@ test('cost control: source, cost, cashflow drag, version, super admin', async ({
   await page.screenshot({ path: '../docs/screenshots/v04-cost-cashflow-dark.png' });
 
   await page.goto('/cost?tab=saves');
-  await page.getByLabel('Version label').fill('e2e');
-  await page.getByRole('button', { name: 'Save as draft' }).click();
-  await expect(page.getByText('No changes.')).toBeVisible();
+  await mine.getByLabel('Version label').fill('e2e');
+  await mine.getByRole('button', { name: 'Save as draft' }).click();
+  await expect(mine.getByText('No changes.')).toBeVisible();
   await page.screenshot({ path: '../docs/screenshots/v04-cost-saves-dark.png' });
 
   await page.goto('/costs?section=share');
@@ -188,7 +190,9 @@ test('review link: guest flow, then revoked', async ({ page, browser }) => {
   await guest.getByLabel('New comment').fill('Looks great');
   await guest.getByRole('button', { name: 'Send comment' }).click();
   await expect(guest.getByLabel('New comment')).toHaveValue('');
-  await expect(guest.locator('.org-xbox', { hasText: 'Looks great' })).toContainText('Gina Guest');
+  await expect(
+    guest.locator('.org-review-comment', { hasText: 'Looks great' }).first(),
+  ).toContainText('Gina Guest');
   await guest.screenshot({ path: '../docs/screenshots/v04-guest-review-dark.png' });
   expect((await api(guest, 'GET', '/api/v1/directory/projects')).status).toBe(401);
 
@@ -196,7 +200,16 @@ test('review link: guest flow, then revoked', async ({ page, browser }) => {
   await expect(page.getByText(/Gina Guest \(guest\) commented/).first()).toBeVisible();
   await page.screenshot({ path: '../docs/screenshots/v04-notifications-dark.png' });
 
+  // The link's items list their comments; one can be copied into the task's comments.
   await page.goto('/share');
+  await page.getByRole('button', { name: 'Items and comments' }).first().click();
+  await page.locator('.org-review-items button.org-xlist__row').first().click();
+  const card = page.locator('.org-review-comment', { hasText: 'Looks great' });
+  await expect(card).toContainText('Gina Guest');
+  await card.getByRole('button', { name: 'Import to task comments' }).click();
+  await expect(page.getByText('Added to the task comments')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Import to task comments' })).toHaveCount(0);
+
   await page.getByRole('button', { name: 'Revoke' }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: 'Revoke' }).click();
   await expect(page.getByText('Revoked').first()).toBeVisible();
@@ -211,7 +224,9 @@ test('project settings and users panel', async ({ page }) => {
   await expect(page.getByLabel('Title')).toHaveValue('ORGANUM Demo');
   await page.goto('/users');
   await page.getByRole('button', { name: /Maya Chen/ }).click();
-  await expect(page.getByLabel('Power', { exact: true }).first()).toBeVisible();
+  // No numeric levels: the person has a role and per-permission overrides.
+  await expect(page.getByLabel('Power', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: 'cost.view', exact: true })).toBeVisible();
   await page.screenshot({ path: '../docs/screenshots/v04-users-dark.png' });
 });
 

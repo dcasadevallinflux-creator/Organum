@@ -8,7 +8,7 @@ import { useProjectMode, type ProjectMode } from '../project/projectMode';
 import { NotificationBell, ShellUser } from '../project/ShellExtras';
 import './main.css';
 
-/** Who may open the Cost of all projects: what each person sees there depends on their company. */
+/** Who may open the Cost of all projects: what each person sees there depends on their studio. */
 export function canSeeCosts(auth: { is_super?: boolean; capabilities?: string[] } | null): boolean {
   return Boolean(auth && (auth.is_super || auth.capabilities?.includes('cost.view')));
 }

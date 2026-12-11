@@ -36,8 +36,8 @@ No account, password or project exists until you create them:
    and the password (10+ characters, not the username, not a common password). It is stored as an
    Argon2id hash; this screen can only be used once.
 2. You are signed in and land on **Projects**. **New project** creates an empty project in the folder
-   you choose. Its starting departments come from *Settings > Departments & tasks > New projects*,
-   or else from `backend/app/data/project_defaults.json`.
+   you choose. Its starting departments come
+   from `backend/app/data/project_defaults.json`.
 3. Add people in **Users**. They choose their own password from a welcome email, or sign in with a
    temporary password they must change.
 
